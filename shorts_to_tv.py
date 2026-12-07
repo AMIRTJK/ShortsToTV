@@ -16,7 +16,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP_NAME = "Shorts to TV"
-VERSION = "1.0"
+VERSION = "1.1"
 
 NO_WINDOW = 0
 if os.name == "nt":
@@ -70,7 +70,18 @@ STYLES = [
      "Фон из одного неподвижного размытого кадра. Спокойный, не отвлекает."),
     ("blurframe", "Размытие + виньетка + рамка",
      "Тёмный размытый фон с затемнёнными краями и светлой рамкой вокруг видео."),
+    ("fill", "Заполнить экран (без фона)",
+     "Картинка на весь экран: лёгкое растяжение плюс обрезка верха и низа. "
+     "Фона нет совсем, но часть кадра не поместится."),
 ]
+
+# «Заполнить экран»: во сколько раз картинке позволено стать шире.
+# 1.0 — без искажений, но обрезка максимальная; больше — шире лицо, но
+# в кадре остаётся больше по высоте. 1.3 — проверенный компромисс.
+FILL_STRETCH = 1.3
+# насколько сдвинуть окно кадрирования вниз (0 — верх кадра, 1 — низ).
+# Говорящего обычно снимают в верхней половине, поэтому держимся верха.
+FILL_OFFSET = 0.05
 
 RESOLUTIONS = [
     ("Full HD 1920×1080 (рекомендуется)", 1920, 1080),
@@ -217,6 +228,15 @@ def build_graph(style, W, H, info, tmpdir, src):
         fc = ("[0:v]scale=%d:%d:force_original_aspect_ratio=decrease,"
               "pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p[v]"
               % (W, H, W, H))
+        return inputs, fc, "[v]"
+
+    if style == "fill":
+        # полоса исходника, которая после растяжения заполнит кадр целиком
+        band = even(FILL_STRETCH * info.width * H / float(W))
+        band = min(info.height, band)
+        y = even((info.height - band) * FILL_OFFSET)
+        fc = ("[0:v]crop=in_w:%d:0:%d,scale=%d:%d,setsar=1,format=yuv420p[v]"
+              % (band, y, W, H))
         return inputs, fc, "[v]"
 
     if style == "gradient":
