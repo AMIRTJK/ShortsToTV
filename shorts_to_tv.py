@@ -344,8 +344,8 @@ class App(tk.Tk):
         tk.Tk.__init__(self)
         self.title("%s %s" % (APP_NAME, VERSION))
         self.configure(bg=BG)
-        self.geometry("1010x770")
-        self.minsize(960, 700)
+        self.geometry("1010x830")
+        self.minsize(880, 520)
 
         self.tmpdir = tempfile.mkdtemp(prefix="shorts2tv_")
         self.src = None
@@ -362,6 +362,7 @@ class App(tk.Tk):
         self.res_var = tk.IntVar(value=0)
         self.outdir_var = tk.StringVar(value="")
 
+        self._set_icon()
         self._build_ui()
         self._style_ttk()
 
@@ -389,6 +390,18 @@ class App(tk.Tk):
                 pass
         self.after(100, self._pump)
 
+    def _set_icon(self):
+        base = getattr(sys, "_MEIPASS", app_dir())
+        for c in (os.path.join(app_dir(), "icon.ico"),
+                  os.path.join(base, "icon.ico"),
+                  os.path.join(app_dir(), "docs", "icon.ico")):
+            if os.path.isfile(c):
+                try:
+                    self.iconbitmap(c)
+                except tk.TclError:
+                    pass
+                return
+
     # ---------------- интерфейс
 
     def _style_ttk(self):
@@ -397,6 +410,10 @@ class App(tk.Tk):
             s.theme_use("clam")
         except tk.TclError:
             pass
+        s.configure("Vertical.TScrollbar", troughcolor="#23242c",
+                    background="#3a3d4a", bordercolor="#23242c",
+                    arrowcolor="#9aa0ad", lightcolor="#3a3d4a",
+                    darkcolor="#3a3d4a")
         s.configure("TProgressbar", troughcolor="#2b2d37",
                     background=ACC, bordercolor=BG, lightcolor=ACC, darkcolor=ACC)
 
@@ -426,7 +443,20 @@ class App(tk.Tk):
                   activebackground="#5d90d0", activeforeground="white"
                   ).pack(side="left", padx=(8, 0))
 
-        body = tk.Frame(self, bg=BG)
+        # середина окна прокручивается: окно можно уменьшать как угодно,
+        # содержимое не обрежется, а кнопки внизу всегда остаются на виду
+        container = tk.Frame(self, bg=BG)
+        self.scroll = tk.Canvas(container, bg=BG, highlightthickness=0, bd=0)
+        self.vsb = ttk.Scrollbar(container, orient="vertical",
+                                 command=self.scroll.yview)
+        self.scroll.configure(yscrollcommand=self._on_scroll_set)
+        self.scroll.pack(side="left", fill="both", expand=True)
+        body = tk.Frame(self.scroll, bg=BG)
+        self._body_id = self.scroll.create_window((0, 0), window=body,
+                                                  anchor="nw")
+        body.bind("<Configure>", self._on_body_configure)
+        self.scroll.bind("<Configure>", self._on_canvas_configure)
+        self.bind_all("<MouseWheel>", self._on_wheel)
 
         left = tk.Frame(body, bg=BG)
         left.pack(side="left", fill="both", expand=True)
@@ -434,7 +464,7 @@ class App(tk.Tk):
                  font=("Segoe UI Semibold", 11)).pack(anchor="w")
         for key, title, desc in STYLES:
             holder = tk.Frame(left, bg=BG)
-            holder.pack(fill="x", pady=(6, 0))
+            holder.pack(fill="x", pady=(5, 0))
             tk.Radiobutton(holder, text=title, value=key, variable=self.style_var,
                            command=self.on_style, bg=BG, fg=FG, selectcolor=BG,
                            activebackground=BG, activeforeground=FG,
@@ -444,26 +474,26 @@ class App(tk.Tk):
                      font=("Segoe UI", 8), anchor="w", justify="left",
                      wraplength=380).pack(anchor="w", padx=(24, 0))
 
-        tk.Label(left, text="3. Размер", bg=BG, fg=ACC,
-                 font=("Segoe UI Semibold", 11)).pack(anchor="w", pady=(14, 0))
-        for i, (title, _w, _h) in enumerate(RESOLUTIONS):
-            tk.Radiobutton(left, text=title, value=i, variable=self.res_var,
-                           command=self.on_style, bg=BG, fg=FG, selectcolor=BG,
-                           activebackground=BG, activeforeground=FG,
-                           font=("Segoe UI", 10), anchor="w",
-                           highlightthickness=0, bd=0).pack(anchor="w", pady=(3, 0))
-
         right = tk.Frame(body, bg=BG)
         right.pack(side="left", fill="y", padx=(20, 0))
         tk.Label(right, text="Предпросмотр", bg=BG, fg=ACC,
                  font=("Segoe UI Semibold", 11)).pack(anchor="w")
-        self.canvas = tk.Label(right, bg="#121318", width=68, height=20,
+        self.canvas = tk.Label(right, bg="#121318", width=68, height=18,
                                text="Выберите видео —\nздесь появится предпросмотр",
                                fg="#5d6472", font=("Segoe UI", 9))
         self.canvas.pack(pady=(6, 0))
         self.meta_lbl = tk.Label(right, text="", bg=BG, fg="#848b99",
                                  font=("Segoe UI", 9), justify="left")
         self.meta_lbl.pack(anchor="w", pady=(8, 0))
+
+        tk.Label(right, text="3. Размер", bg=BG, fg=ACC,
+                 font=("Segoe UI Semibold", 11)).pack(anchor="w", pady=(16, 0))
+        for i, (title, _w, _h) in enumerate(RESOLUTIONS):
+            tk.Radiobutton(right, text=title, value=i, variable=self.res_var,
+                           command=self.on_style, bg=BG, fg=FG, selectcolor=BG,
+                           activebackground=BG, activeforeground=FG,
+                           font=("Segoe UI", 10), anchor="w",
+                           highlightthickness=0, bd=0).pack(anchor="w", pady=(3, 0))
 
         # низ
         bottom = tk.Frame(self, bg=BG)
@@ -488,7 +518,32 @@ class App(tk.Tk):
         self.open_btn.pack(side="left", padx=(10, 0))
 
         # низ зарезервирован, остальное место отдаём основной части
-        body.pack(fill="both", expand=True, pady=(14, 10), **pad)
+        container.pack(fill="both", expand=True, pady=(14, 10), **pad)
+
+    # ---------------- прокрутка
+
+    def _on_body_configure(self, _e=None):
+        self.scroll.configure(scrollregion=self.scroll.bbox("all"))
+
+    def _on_canvas_configure(self, e):
+        self.scroll.itemconfigure(self._body_id, width=e.width)
+
+    def _on_scroll_set(self, first, last):
+        # полоса появляется только тогда, когда содержимое не помещается
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.vsb.pack_forget()
+        else:
+            self.vsb.pack(side="right", fill="y")
+        self.vsb.set(first, last)
+
+    def _on_wheel(self, e):
+        try:
+            first, last = self.scroll.yview()
+        except tk.TclError:
+            return
+        if first <= 0.0 and last >= 1.0:
+            return
+        self.scroll.yview_scroll(-1 if e.delta > 0 else 1, "units")
 
     # ---------------- вспомогательное
 

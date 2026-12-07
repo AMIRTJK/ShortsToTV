@@ -8,8 +8,12 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
 python -m pip install --upgrade pyinstaller
+python tools/make_icon.py
+
+$ico = Join-Path $root "docs\icon.ico"
 python -m PyInstaller --noconfirm --clean --windowed `
     --name ShortsToTV `
+    --icon "$ico" --add-data "$ico;." `
     --distpath dist --workpath build/work --specpath build `
     shorts_to_tv.py
 

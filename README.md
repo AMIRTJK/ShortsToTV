@@ -81,6 +81,17 @@ ShortsToTV.exe --cli "C:\видео\ролик.mp4" --style gradient --height 10
 python shorts_to_tv.py
 ```
 
+## Иконка
+
+Иконка не лежит в репозитории картинкой — она рисуется кодом:
+
+```
+python tools/make_icon.py
+```
+
+Скрипт создаёт `docs/icon.ico` со всеми размерами от 16 до 256 пикселей;
+`build.ps1` вызывает его сам перед сборкой.
+
 ## Сборка .exe
 
 ```
